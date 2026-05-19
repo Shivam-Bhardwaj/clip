@@ -31,7 +31,7 @@ fn synthetic_video_audio_roundtrip_via_nvenc() {
     let _ = std::fs::remove_file(&out_path);
 
     let mut video =
-        VideoEncoder::new("h264_nvenc", W, H, FPS, 4_000, Pixel::BGRA, false).expect("video enc");
+        VideoEncoder::new("h264_nvenc", W, H, FPS, 4_000, Pixel::BGRA, false, "p4").expect("video enc");
     let mut audio = AudioEncoder::new(SAMPLE_RATE, CHANNELS, 192, false).expect("audio enc");
 
     let video_packets_path: Vec<_> = {

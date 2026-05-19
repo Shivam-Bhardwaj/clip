@@ -21,13 +21,54 @@ pub struct Cli {
     #[arg(long, value_enum, default_value_t = Codec::H264)]
     pub codec: Codec,
 
-    /// Hotkey to toggle recording, as an evdev key name. Default: F8.
+    /// Hotkey to toggle screen+mic recording (with optional camera PIP).
+    /// Default: F8.
     #[arg(long, default_value = "F8")]
     pub hotkey: String,
+
+    /// Hotkey to toggle camera-only recording (no screen capture).
+    /// Default: F7.
+    #[arg(long, default_value = "F7")]
+    pub camera_hotkey: String,
+
+    /// Hotkey to toggle dual recording (screen + camera as separate
+    /// files, merged via ffmpeg overlay on stop). Default: F9.
+    #[arg(long, default_value = "F9")]
+    pub dual_hotkey: String,
 
     /// Encoder bitrate in kbps for video.
     #[arg(long, default_value_t = 12_000)]
     pub bitrate_kbps: u32,
+
+    /// V4L2 device for the camera PIP. Default: Elgato 4K X (Z6 II via HDMI).
+    #[arg(long, default_value = "/dev/video0")]
+    pub camera: String,
+
+    /// Disable the camera PIP entirely (record screen + mic only).
+    #[arg(long, default_value_t = false)]
+    pub no_camera: bool,
+
+    /// PIP width in pixels.
+    #[arg(long, default_value_t = 480)]
+    pub pip_w: u32,
+
+    /// PIP height in pixels.
+    #[arg(long, default_value_t = 270)]
+    pub pip_h: u32,
+
+    /// PIP x position (top-left) in screen pixels. Omit for default
+    /// bottom-right placement with `pip_margin` of space.
+    #[arg(long)]
+    pub pip_x: Option<i32>,
+
+    /// PIP y position (top-left) in screen pixels. Omit for default
+    /// bottom-right placement.
+    #[arg(long)]
+    pub pip_y: Option<i32>,
+
+    /// Margin from the screen edge for default bottom-right placement.
+    #[arg(long, default_value_t = 32)]
+    pub pip_margin: u32,
 
     /// Disable recording (dry-run for portal/PipeWire negotiation testing).
     #[arg(long, default_value_t = false)]
@@ -58,7 +99,16 @@ pub struct Config {
     pub mic: Option<String>,
     pub codec: Codec,
     pub hotkey: String,
+    pub camera_hotkey: String,
+    pub dual_hotkey: String,
     pub bitrate_kbps: u32,
+    pub camera: PathBuf,
+    pub no_camera: bool,
+    pub pip_w: u32,
+    pub pip_h: u32,
+    pub pip_x: Option<i32>,
+    pub pip_y: Option<i32>,
+    pub pip_margin: u32,
     pub dry_run: bool,
 }
 
@@ -69,7 +119,16 @@ impl Config {
             mic: cli.mic,
             codec: cli.codec,
             hotkey: cli.hotkey,
+            camera_hotkey: cli.camera_hotkey,
+            dual_hotkey: cli.dual_hotkey,
             bitrate_kbps: cli.bitrate_kbps,
+            camera: PathBuf::from(cli.camera),
+            no_camera: cli.no_camera,
+            pip_w: cli.pip_w,
+            pip_h: cli.pip_h,
+            pip_x: cli.pip_x,
+            pip_y: cli.pip_y,
+            pip_margin: cli.pip_margin,
             dry_run: cli.dry_run,
         }
     }
@@ -125,5 +184,33 @@ mod tests {
     fn codec_arg_parsed() {
         let cli = Cli::parse_from(["clip", "--codec", "av1"]);
         assert_eq!(cli.codec, Codec::Av1);
+    }
+
+    #[test]
+    fn camera_defaults_to_dev_video0() {
+        let cli = Cli::parse_from(["clip"]);
+        assert_eq!(cli.camera, "/dev/video0");
+        assert!(!cli.no_camera);
+        assert_eq!(cli.pip_w, 480);
+        assert_eq!(cli.pip_h, 270);
+        assert_eq!(cli.pip_x, None);
+        assert_eq!(cli.pip_y, None);
+    }
+
+    #[test]
+    fn camera_pip_overrides() {
+        let cli = Cli::parse_from([
+            "clip", "--pip-w", "640", "--pip-h", "360", "--pip-x", "100", "--pip-y", "50",
+        ]);
+        assert_eq!(cli.pip_w, 640);
+        assert_eq!(cli.pip_h, 360);
+        assert_eq!(cli.pip_x, Some(100));
+        assert_eq!(cli.pip_y, Some(50));
+    }
+
+    #[test]
+    fn no_camera_flag() {
+        let cli = Cli::parse_from(["clip", "--no-camera"]);
+        assert!(cli.no_camera);
     }
 }

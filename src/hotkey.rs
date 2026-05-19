@@ -11,9 +11,15 @@ use crossbeam_channel::Sender;
 use evdev::{Device, EventType, KeyCode};
 use std::thread;
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum HotkeyEvent {
-    Toggle,
+    /// F8 by default — toggle screen-only recording (no camera).
+    ToggleScreen,
+    /// F7 by default — toggle camera-only recording (no screen).
+    ToggleCamera,
+    /// F9 by default — toggle dual recording: screen and camera captured
+    /// to two independent MP4s in parallel, then ffmpeg-merged on stop.
+    ToggleDual,
 }
 
 /// Look up an evdev KeyCode by its symbolic name ("F8", "F9", …). Only the
@@ -42,7 +48,7 @@ pub fn parse_key(name: &str) -> Result<KeyCode> {
 /// Open every device that advertises the configured key and spawn one
 /// thread per device. Each thread blocks on `fetch_events`; this function
 /// returns immediately.
-pub fn spawn(key_name: &str, tx: Sender<HotkeyEvent>) -> Result<()> {
+pub fn spawn(key_name: &str, emit: HotkeyEvent, tx: Sender<HotkeyEvent>) -> Result<()> {
     let key = parse_key(key_name)?;
     let mut started = 0usize;
     for (path, device) in evdev::enumerate() {
@@ -56,9 +62,9 @@ pub fn spawn(key_name: &str, tx: Sender<HotkeyEvent>) -> Result<()> {
         let path_display = path.display().to_string();
         let tx_thread = tx.clone();
         thread::Builder::new()
-            .name(format!("hotkey:{path_display}"))
+            .name(format!("hotkey:{path_display}:{key_name}"))
             .spawn(move || {
-                if let Err(e) = run_device(device, key, tx_thread) {
+                if let Err(e) = run_device(device, key, emit, tx_thread) {
                     tracing::warn!("hotkey thread for {path_display} ended: {e}");
                 }
             })
@@ -70,11 +76,16 @@ pub fn spawn(key_name: &str, tx: Sender<HotkeyEvent>) -> Result<()> {
             "no input device advertises key {key_name} — is the user in the `input` group?"
         ));
     }
-    tracing::info!(devices = started, key = key_name, "hotkey threads up");
+    tracing::info!(devices = started, key = key_name, event = ?emit, "hotkey threads up");
     Ok(())
 }
 
-fn run_device(mut device: Device, key: KeyCode, tx: Sender<HotkeyEvent>) -> Result<()> {
+fn run_device(
+    mut device: Device,
+    key: KeyCode,
+    emit: HotkeyEvent,
+    tx: Sender<HotkeyEvent>,
+) -> Result<()> {
     let target_code = key.code();
     loop {
         let events = device.fetch_events().context("fetch_events")?;
@@ -83,7 +94,7 @@ fn run_device(mut device: Device, key: KeyCode, tx: Sender<HotkeyEvent>) -> Resu
                 && ev.code() == target_code
                 && ev.value() == 1
             {
-                if tx.send(HotkeyEvent::Toggle).is_err() {
+                if tx.send(emit).is_err() {
                     return Ok(()); // receiver dropped; main loop ended
                 }
             }

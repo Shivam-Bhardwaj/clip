@@ -1,0 +1,19 @@
+[Unit]
+Description=clip — Linux screencast recorder (F8 screen, F7 camera)
+# Wait for the graphical session so the Wayland portal + PipeWire are available.
+After=graphical-session.target pipewire.service
+Wants=graphical-session.target pipewire.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/workspace/clip
+ExecStart=%h/workspace/clip/target/release/clip
+Environment=RUST_LOG=clip=info
+Restart=on-failure
+RestartSec=3
+# Stop quickly so we don't block logout.
+TimeoutStopSec=10
+
+[Install]
+WantedBy=graphical-session.target

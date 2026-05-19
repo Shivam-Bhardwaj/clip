@@ -24,7 +24,6 @@ pub struct VideoEncoder {
     sws: SwsContext,
     width: u32,
     height: u32,
-    framerate: u32,
     yuv_frame: Video,
     src_format: Pixel,
     last_pts: i64,
@@ -46,6 +45,7 @@ impl VideoEncoder {
         bitrate_kbps: u32,
         src_format: Pixel,
         global_header: bool,
+        preset: &str,
     ) -> Result<Self> {
         let codec = encoder::find_by_name(codec_name)
             .ok_or_else(|| anyhow!("encoder {codec_name} not found"))?;
@@ -69,7 +69,7 @@ impl VideoEncoder {
         }
 
         let mut opts = Dictionary::new();
-        opts.set("preset", "p4");
+        opts.set("preset", preset);
         opts.set("rc", "cbr");
         opts.set("tune", "hq");
         if codec_name == "h264_nvenc" {
@@ -93,7 +93,6 @@ impl VideoEncoder {
             sws,
             width,
             height,
-            framerate,
             yuv_frame: Video::new(Pixel::YUV420P, width, height),
             src_format,
             last_pts: i64::MIN,
@@ -173,6 +172,8 @@ fn pixel_bytes(p: Pixel) -> usize {
     match p {
         Pixel::BGRA | Pixel::RGBA | Pixel::ARGB | Pixel::ABGR => 4,
         Pixel::BGR24 | Pixel::RGB24 => 3,
+        // YUYV422 is packed: Y0 U Y1 V — 2 bytes per pixel column-wise.
+        Pixel::YUYV422 => 2,
         Pixel::YUV420P => 1,
         _ => 4,
     }

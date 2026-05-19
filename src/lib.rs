@@ -1,3 +1,5 @@
+pub mod camera;
+pub mod composite;
 pub mod config;
 pub mod encoder;
 pub mod error;
