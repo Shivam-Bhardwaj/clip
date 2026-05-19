@@ -1,0 +1,11 @@
+[target.x86_64-unknown-linux-gnu]
+linker = "/usr/bin/cc"
+
+# `~/.local/bin/cc` is the user's Claude-Code-in-tmux helper, which shadows the
+# real C compiler on PATH and makes cargo silently produce no binaries. We pin
+# CC/CXX to the system compilers so cc-rs build scripts (ffmpeg-sys-next,
+# pipewire-sys, etc.) find a real toolchain.
+[env]
+CC  = "/usr/bin/cc"
+CXX = "/usr/bin/c++"
+AR  = "/usr/bin/ar"

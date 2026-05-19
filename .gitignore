@@ -1,0 +1,5 @@
+/target
+/tmp
+Cargo.lock.bak
+*.mp4
+*.raw
